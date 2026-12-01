@@ -6,45 +6,92 @@
 
 using namespace std;
 
-int main()
+namespace
 {
-	ifstream fin("input.txt");
-	unordered_map<int, int> idsFrequencies;
-
-	int currentId;
-	while (fin >> currentId)
+	struct ObjectInfo
 	{
-		if (!idsFrequencies.contains(currentId))
-			idsFrequencies[currentId] = 0;
-		idsFrequencies[currentId]++;
+		int id;
+		int frequency;
+
+		explicit ObjectInfo(
+			int = 0, 
+			int = 0);
+	};
+
+	ObjectInfo::ObjectInfo(
+		const int i, 
+		const int f) :
+		id(i),
+		frequency(f)
+	{
 	}
 
-	fin.close();
-
-	vector<pair<int, int>> sortedIds;
-
-	sortedIds.reserve(idsFrequencies.size());
-	for (const auto& [id, frequency] : idsFrequencies)
-		sortedIds.emplace_back(id, frequency);
-
-	ranges::sort(sortedIds, [&](const auto& a, const auto& b)
+	void ReadInput(unordered_map<int, int>& objectsFrequencies)
 	{
-		return a.second < b.second;
-	});
+		ifstream fin("input.txt");
 
-	if (sortedIds.size() < 3)
+		int currentId;
+		while (fin >> currentId)
+		{
+			if (!objectsFrequencies.contains(currentId))
+				objectsFrequencies[currentId] = 0;
+			objectsFrequencies[currentId]++;
+		}
+
+		fin.close();
+	}
+
+	void GetObjectsSorted(
+		const unordered_map<int, int>& idsFrequencies, 
+		      vector<ObjectInfo>&      sortedObjects)
+	{
+		sortedObjects.reserve(idsFrequencies.size());
+		for (const auto& [id, frequency] : idsFrequencies)
+			sortedObjects.emplace_back(id, frequency);
+
+		ranges::sort(sortedObjects, [&](
+			const ObjectInfo& a, 
+			const ObjectInfo& b)
+		{
+			return a.frequency < b.frequency;
+		});
+	}
+
+	int ComputeIdsProduct(
+		const vector<ObjectInfo>& sortedObjects, 
+		const size_t              i1, 
+		const size_t              i2, 
+		const size_t              i3)
+	{
+		return sortedObjects[i1].id * sortedObjects[i2].id * sortedObjects[i3].id;
+	}
+}
+
+int main()
+{
+	unordered_map<int, int> objectsFrequencies;
+	vector<ObjectInfo> sortedObjects;
+
+	ReadInput(objectsFrequencies);
+	GetObjectsSorted(objectsFrequencies, sortedObjects);
+
+	if (sortedObjects.size() < 3)
 		return -1;
 
-	cout << 
-		sortedIds[sortedIds.size() - 1].first * 
-		sortedIds[sortedIds.size() - 2].first * 
-		sortedIds[sortedIds.size() - 3].first << 
+	cout <<
+		ComputeIdsProduct(
+			sortedObjects, 
+			sortedObjects.size() - 1, 
+			sortedObjects.size() - 2, 
+			sortedObjects.size() - 3) << 
 		'\n';
 
 	cout << 
-		sortedIds[0].first * 
-		sortedIds[1].first * 
-		sortedIds[2].first << 
+		ComputeIdsProduct(
+			sortedObjects,
+			0,
+			1,
+			2) <<
 		'\n';
 
 	return 0;
