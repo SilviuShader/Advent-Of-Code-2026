@@ -2,6 +2,7 @@
 #include <fstream>
 
 #include <string>
+#include <utility>
 #include <vector>
 
 using namespace std;
@@ -9,78 +10,80 @@ using namespace std;
 const     string AVAILABLE_COLORS = "roygbv";
 constexpr char   UNKNOWN_COLOR    = '?';
 
-string concatString = "";
-
-bool Backtr(
-	const string& barcode, 
-	const int     instructionsLimit, 
-	const int     characterIndex)
+namespace
 {
-	if (characterIndex == instructionsLimit)
-	{
-		// TODO: Check if valid
-		for (int startingPos = instructionsLimit; startingPos < barcode.size(); startingPos += instructionsLimit)
-		{
-			for (int i = 0; i < instructionsLimit; i++)
-			{
-				if (startingPos + i >= barcode.size())
-					break;
+	string CONCAT_STRING;
 
-				if (barcode[startingPos + i] != concatString[i] && barcode[startingPos + i] != UNKNOWN_COLOR)
-					return false;
-			}
-		}
-
-		return true;
-	}
-	else
+	bool Backtr(
+		const string& barcode,
+		const int     instructionsLimit,
+		const int     characterIndex)
 	{
-		if (barcode[characterIndex] != UNKNOWN_COLOR)
+		if (characterIndex == instructionsLimit)
 		{
-			concatString += barcode[characterIndex];
-			auto result = Backtr(barcode, instructionsLimit, characterIndex + 1);
-			concatString.pop_back();
-			return result;
-		}
-		for (const auto possibleColor : AVAILABLE_COLORS)
-		{
-			bool canProceed = true;
-			for (int nextPosition = characterIndex + instructionsLimit; nextPosition < barcode.size(); nextPosition += instructionsLimit)
+			for (int startingPos = instructionsLimit; cmp_less(startingPos, barcode.size()); startingPos += instructionsLimit)
 			{
-				if (barcode[nextPosition] != possibleColor && barcode[nextPosition] != UNKNOWN_COLOR)
+				for (int i = 0; i < instructionsLimit; i++)
 				{
-					canProceed = false;
-					break;
+					if (startingPos + i >= static_cast<int>(barcode.size()))
+						break;
+
+					if (barcode[startingPos + i] != CONCAT_STRING[i] && barcode[startingPos + i] != UNKNOWN_COLOR)
+						return false;
 				}
 			}
 
-			if (canProceed)
-			{
-				concatString += possibleColor;
-				auto result = Backtr(barcode, instructionsLimit, characterIndex + 1);
-				concatString.pop_back();
-				if (result)
-					return true;
-			}
+			return true;
 		}
+		else
+		{
+			if (barcode[characterIndex] != UNKNOWN_COLOR)
+			{
+				CONCAT_STRING += barcode[characterIndex];
+				const auto result = Backtr(barcode, instructionsLimit, characterIndex + 1);
+				CONCAT_STRING.pop_back();
+				return result;
+			}
+			for (const auto possibleColor : AVAILABLE_COLORS)
+			{
+				bool canProceed = true;
+				for (auto nextPosition = characterIndex + instructionsLimit; cmp_less(nextPosition, barcode.size()); nextPosition += instructionsLimit)
+				{
+					if (barcode[nextPosition] != possibleColor && barcode[nextPosition] != UNKNOWN_COLOR)
+					{
+						canProceed = false;
+						break;
+					}
+				}
 
-		return false;
+				if (canProceed)
+				{
+					CONCAT_STRING += possibleColor;
+					const auto result = Backtr(barcode, instructionsLimit, characterIndex + 1);
+					CONCAT_STRING.pop_back();
+					if (result)
+						return true;
+				}
+			}
+
+			return false;
+		}
 	}
-}
 
-bool HasSolution(const string& barcode, const int instructionsLimit)
-{
-	return Backtr(barcode, instructionsLimit, 0);
-}
+	bool HasSolution(const string& barcode, const int instructionsLimit)
+	{
+		return Backtr(barcode, instructionsLimit, 0);
+	}
 
-int GetBarcodeInstructionsCount(const string& inputBarcode)
-{
-	int instructionsRequired = 1;
+	int GetBarcodeInstructionsCount(const string& inputBarcode)
+	{
+		int instructionsRequired = 1;
 
-	while (!HasSolution(inputBarcode, instructionsRequired))
-		instructionsRequired++;
+		while (!HasSolution(inputBarcode, instructionsRequired))
+			instructionsRequired++;
 
-	return instructionsRequired;
+		return instructionsRequired;
+	}
 }
 
 int main()
@@ -98,11 +101,11 @@ int main()
 
 	cout << answer1 << '\n';
 
-	string fullBarCode = "";
+	string fullBarcode;
 	for (const auto& barcode : inputBarcodes)
-		fullBarCode += barcode;
+		fullBarcode += barcode;
 
-	cout << GetBarcodeInstructionsCount(fullBarCode) << '\n';
+	cout << GetBarcodeInstructionsCount(fullBarcode) << '\n';
 
 	return 0;
 }
