@@ -11,6 +11,16 @@ using namespace std;
 
 typedef unsigned long long MicrowaveNumber;
 
+constexpr static int    MAX_DISPLAY_DIGITS     = 4;
+
+const     static string BUTTON_START_STRING    = "[";
+const     static string BUTTON_END_STRING      = "]";
+const     static string CONVERT_NUMBER_STRING  = "->";
+const     static string MULTIPLY_NUMBER_STRING = "*";
+const     static string DIVIDE_NUMBER_STRING   = "/";
+const     static string BASE_8_STRING          = "oct";
+const     static string BACKSPACE_STRING       = "bksp";
+
 struct IMicrowaveButton
 {
 	virtual ~IMicrowaveButton() = default;
@@ -19,7 +29,9 @@ struct IMicrowaveButton
 
 protected:
 
+	static  MicrowaveNumber FromReverseOrderDigits(const vector<uint8_t>&);
 	virtual MicrowaveNumber OnExecute(MicrowaveNumber) = 0;
+	
 };
 
 struct AppendButton : IMicrowaveButton
@@ -73,11 +85,17 @@ struct BackspaceButton : IMicrowaveButton
 MicrowaveNumber IMicrowaveButton::Execute(const MicrowaveNumber currentNumber)
 {
 	MicrowaveNumber output = OnExecute(currentNumber);
-	if (output < 10000)
-		return output;
-
-	return currentNumber;
+	return output < static_cast<MicrowaveNumber>(pow(10, MAX_DISPLAY_DIGITS)) ? output : currentNumber;
 }
+
+MicrowaveNumber IMicrowaveButton::FromReverseOrderDigits(const vector<uint8_t>& digits)
+{
+	MicrowaveNumber newNumber = 0;
+	for (int i = static_cast<int>(digits.size()) - 1; i >= 0; i--)
+		newNumber = newNumber * 10 + digits[i];
+	return newNumber;
+}
+
 
 AppendButton::AppendButton(const MicrowaveNumber a) :
 	a(a)
@@ -118,8 +136,7 @@ ReplaceButton::ReplaceButton(const MicrowaveNumber a, const MicrowaveNumber b) :
 MicrowaveNumber ReplaceButton::OnExecute(const MicrowaveNumber currentNumber)
 {
 	MicrowaveNumber oldNumber = currentNumber;
-	MicrowaveNumber newNumber = 0;
-
+	
 	vector<uint8_t> digits;
 
 	if (oldNumber == 0 && a == 0)
@@ -135,30 +152,22 @@ MicrowaveNumber ReplaceButton::OnExecute(const MicrowaveNumber currentNumber)
 		oldNumber /= 10;
 	}
 
-	for (int i = static_cast<int>(digits.size()) - 1; i >= 0; i--)
-		newNumber = newNumber * 10 + digits[i];
-
-	return newNumber;
+	return FromReverseOrderDigits(digits);
 }
 
 MicrowaveNumber OctButton::OnExecute(const MicrowaveNumber currentNumber)
 {
 	MicrowaveNumber oldNumber = currentNumber;
-	MicrowaveNumber newNumber = 0;
 
 	vector<uint8_t> digits;
 	while (oldNumber != 0)
 	{
-		auto newDigit = oldNumber % 8;
+		const auto newDigit = oldNumber % 8;
 		digits.push_back(static_cast<uint8_t>(newDigit));
 		oldNumber /= 8;
 	}
 
-	// TODO: Copy pasta from above
-	for (int i = static_cast<int>(digits.size()) - 1; i >= 0; i--)
-		newNumber = newNumber * 10 + digits[i];
-
-	return newNumber;
+	return FromReverseOrderDigits(digits);
 }
 
 
@@ -167,155 +176,162 @@ MicrowaveNumber BackspaceButton::OnExecute(const MicrowaveNumber currentNumber)
 	return currentNumber / 10;
 }
 
-MicrowaveNumber Solve1(const vector<IMicrowaveButton*>& microwaveButtons)
+namespace
 {
-	unordered_set<MicrowaveNumber> occuredNumbers;
-
-	for (int i = 0; i < microwaveButtons.size(); i++)
+	void ReadInput(vector<IMicrowaveButton*>& microwaveButtons)
 	{
-		MicrowaveNumber firstButtonNumber = microwaveButtons[i]->Execute(0);
-		if (!occuredNumbers.contains(firstButtonNumber))
-			occuredNumbers.insert(firstButtonNumber);
-		for (int j = 0; j < microwaveButtons.size(); j++)
+		ifstream fin("input.txt");
+		string buttonString;
+
+		while (fin >> buttonString)
 		{
-			MicrowaveNumber secondButtonNumber = microwaveButtons[j]->Execute(firstButtonNumber);
-			if (!occuredNumbers.contains(secondButtonNumber))
-				occuredNumbers.insert(secondButtonNumber);
-			for (int k = 0; k < microwaveButtons.size(); k++)
+			string buttonContent = buttonString;
+			if (buttonContent.size() < 2)
+				continue;
+
+			if (buttonContent.find(BUTTON_START_STRING) != string::npos)
+				buttonContent.erase(buttonContent.find(BUTTON_START_STRING), BUTTON_START_STRING.size());
+
+			if (buttonContent.find(BUTTON_END_STRING) != string::npos)
+				buttonContent.erase(buttonContent.find(BUTTON_END_STRING), BUTTON_END_STRING.size());
+
+			try
 			{
-				MicrowaveNumber thirdButtonNumber = microwaveButtons[k]->Execute(secondButtonNumber);
-				if (!occuredNumbers.contains(thirdButtonNumber))
-					occuredNumbers.insert(thirdButtonNumber);
+				MicrowaveNumber a = stoi(buttonContent);
+
+				string aString = to_string(a);
+				string remainingContent = buttonContent;
+				remainingContent.erase(remainingContent.find(aString), aString.size());
+				if (remainingContent.find(CONVERT_NUMBER_STRING) != string::npos)
+					remainingContent.erase(remainingContent.find(CONVERT_NUMBER_STRING), CONVERT_NUMBER_STRING.size());
+
+				try
+				{
+					MicrowaveNumber b = stoi(remainingContent);
+					microwaveButtons.push_back(new ReplaceButton(a, b));
+				}
+				catch (const invalid_argument&)
+				{
+					microwaveButtons.push_back(new AppendButton(a));
+				}
+
 			}
+			catch (const invalid_argument&)
+			{
+				string mathOps[] = {MULTIPLY_NUMBER_STRING, DIVIDE_NUMBER_STRING};
+
+				for (auto mathOpIndex = 0; mathOpIndex < 2; mathOpIndex++)
+				{
+					string mathOp = mathOps[mathOpIndex];
+					if (buttonContent.find(mathOp) != string::npos)
+					{
+						string remainingContent = buttonContent.erase(buttonContent.find(mathOp), mathOp.size());
+						try
+						{
+							MicrowaveNumber a = stoi(remainingContent);
+
+							if (mathOpIndex == 0)
+								microwaveButtons.push_back(new MultiplyButton(a));
+							if (mathOpIndex == 1)
+								microwaveButtons.push_back(new DivideButton(a));
+						}
+						catch (const invalid_argument&)
+						{
+						}
+					}
+				}
+
+				if (buttonContent == BASE_8_STRING)
+					microwaveButtons.push_back(new OctButton());
+
+				if (buttonContent == BACKSPACE_STRING)
+					microwaveButtons.push_back(new BackspaceButton());
+			}
+
 		}
+		fin.close();
 	}
 
-	MicrowaveNumber answer = 0;
-	for (auto& microwaveNumber : occuredNumbers)
-		answer += microwaveNumber;
-
-	return answer;
-}
-
-MicrowaveNumber Solve2(const vector<IMicrowaveButton*>& microwaveButtons)
-{
-	unordered_set<MicrowaveNumber> occuredNumbers;
-
-	queue<MicrowaveNumber> toExplore;
-	toExplore.push(0);
-	occuredNumbers.insert(0);
-
-	while (!toExplore.empty())
+	MicrowaveNumber Solve1(const vector<IMicrowaveButton*>& microwaveButtons)
 	{
-		MicrowaveNumber currentNumber = toExplore.front();
-		toExplore.pop();
+		unordered_set<MicrowaveNumber> occuredNumbers;
 
-		for (auto microwaveButton : microwaveButtons)
+		for (auto i = 0; cmp_less(i, microwaveButtons.size()); i++)
 		{
-			const auto nextNumber = microwaveButton->Execute(currentNumber);
-			if (!occuredNumbers.contains(nextNumber))
+			MicrowaveNumber firstButtonNumber = microwaveButtons[i]->Execute(0);
+			if (!occuredNumbers.contains(firstButtonNumber))
+				occuredNumbers.insert(firstButtonNumber);
+			for (auto j = 0; cmp_less(j, microwaveButtons.size()); j++)
 			{
-				toExplore.push(nextNumber);
-				occuredNumbers.insert(nextNumber);
+				MicrowaveNumber secondButtonNumber = microwaveButtons[j]->Execute(firstButtonNumber);
+				if (!occuredNumbers.contains(secondButtonNumber))
+					occuredNumbers.insert(secondButtonNumber);
+				for (auto k = 0; cmp_less(k, microwaveButtons.size()); k++)
+					if (MicrowaveNumber thirdButtonNumber = microwaveButtons[k]->Execute(secondButtonNumber); 
+						!occuredNumbers.contains(thirdButtonNumber))
+						occuredNumbers.insert(thirdButtonNumber);
 			}
 		}
+
+		MicrowaveNumber answer = 0;
+		for (auto& microwaveNumber : occuredNumbers)
+			answer += microwaveNumber;
+
+		return answer;
 	}
 
-	MicrowaveNumber answer = 0;
-	for (auto& microwaveNumber : occuredNumbers)
-		answer += microwaveNumber;
+	MicrowaveNumber Solve2(const vector<IMicrowaveButton*>& microwaveButtons)
+	{
+		unordered_set<MicrowaveNumber> occuredNumbers;
 
-	return answer;
+		queue<MicrowaveNumber> toExplore;
+		toExplore.push(0);
+		occuredNumbers.insert(0);
+
+		while (!toExplore.empty())
+		{
+			MicrowaveNumber currentNumber = toExplore.front();
+			toExplore.pop();
+
+			for (const auto microwaveButton : microwaveButtons)
+			{
+				if (const auto nextNumber = microwaveButton->Execute(currentNumber); 
+					!occuredNumbers.contains(nextNumber))
+				{
+					toExplore.push(nextNumber);
+					occuredNumbers.insert(nextNumber);
+				}
+			}
+		}
+
+		MicrowaveNumber answer = 0;
+		for (auto& microwaveNumber : occuredNumbers)
+			answer += microwaveNumber;
+
+		return answer;
+	}
+
+	void ClearButtons(vector<IMicrowaveButton*>& microwaveButtons)
+	{
+		for (auto& microwaveButton : microwaveButtons)
+		{
+			delete microwaveButton;
+			microwaveButton = nullptr;
+		}
+		microwaveButtons.clear();
+	}
 }
 
 int main()
 {
-	ifstream fin("input.txt");
-	string buttonString;
 	vector<IMicrowaveButton*> microwaveButtons;
-
-	while (fin >> buttonString)
-	{
-		string buttonContent = buttonString;
-		if (buttonContent.size() < 2)
-			continue;
-
-		if (buttonContent.find('[') != string::npos)
-			buttonContent.erase(buttonContent.find('['), 1);
-
-		if (buttonContent.find(']') != string::npos)
-			buttonContent.erase(buttonContent.find(']'), 1);
-		
-		//cout << buttonContent << '\n';
-
-		try
-		{
-			MicrowaveNumber a = stoi(buttonContent);
-
-			string aString = to_string(a);
-			string remainingContent = buttonContent;
-			remainingContent.erase(remainingContent.find(aString), aString.size());
-			if (remainingContent.find("->") != string::npos)
-				remainingContent.erase(remainingContent.find("->"), 2);
-
-			try
-			{
-				MicrowaveNumber b = stoi(remainingContent);
-				microwaveButtons.push_back(new ReplaceButton(a, b));
-			} 
-			catch (const invalid_argument&)
-			{
-				microwaveButtons.push_back(new AppendButton(a));
-			}
-
-		}
-		catch (const invalid_argument&)
-		{
-			if (buttonContent.find('*') != string::npos)
-			{
-				string remainingContent = buttonContent.erase(buttonContent.find('*'), 1);
-				try
-				{
-					MicrowaveNumber a = stoi(remainingContent);
-					microwaveButtons.push_back(new MultiplyButton(a));
-				}
-				catch (const invalid_argument&)
-				{
-				}
-			}
-			// TODO: Bleah copy pasta divide
-			if (buttonContent.find('/') != string::npos)
-			{
-				string remainingContent = buttonContent.erase(buttonContent.find('/'), 1);
-				try
-				{
-					MicrowaveNumber a = stoi(remainingContent);
-					microwaveButtons.push_back(new DivideButton(a));
-				}
-				catch (const invalid_argument&)
-				{
-				}
-			}
-
-			if (buttonContent == "oct")
-				microwaveButtons.push_back(new OctButton());
-
-			if (buttonContent == "bksp")
-				microwaveButtons.push_back(new BackspaceButton());
-		}
-
-	}
-	fin.close();
+	
+	ReadInput(microwaveButtons);
 	
 	cout << Solve1(microwaveButtons) << '\n';
 	cout << Solve2(microwaveButtons) << '\n';
 
-	for (auto& microwaveButton : microwaveButtons)
-	{
-		delete microwaveButton;
-		microwaveButton = nullptr;
-	}
-	microwaveButtons.clear();
+	ClearButtons(microwaveButtons);
 
 	return 0;
 }
