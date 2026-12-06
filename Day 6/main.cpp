@@ -9,183 +9,207 @@
 
 using namespace std;
 
-void PushLinkToGraph(
-	const int                              a, 
-	const int                              b, 
-	      unordered_map<int, unordered_set<int>>& graph)
+constexpr static int ID_TO_FIND = 2026;
+
+namespace
 {
-	if (!graph.contains(a))
-		graph[a] = unordered_set<int>();
-
-	if (!graph.contains(b))
-		graph[b] = unordered_set<int>();
-
-	graph[a].insert(b);
-	graph[b].insert(a);
-}
-
-int PickNextSideNeighbor(int currentNode, const unordered_map<int, unordered_set<int>>& rawGraph, const unordered_set<int>& usedNodes)
-{
-	int chosenNeighbor = -1;
-	for (auto neighbor : rawGraph.at(currentNode))
+	struct Vector2Int
 	{
-		if (usedNodes.contains(neighbor))
-			continue;
+		int y;
+		int x;
 
-		if (rawGraph.at(neighbor).size() <= 3)
+		explicit Vector2Int(int = 0, int = 0);
+
+		Vector2Int operator+(const Vector2Int&) const;
+		Vector2Int operator-(const Vector2Int&) const;
+
+	};
+
+
+	Vector2Int::Vector2Int(const int y, const int x) :
+		y(y),
+		x(x)
+	{}
+
+	Vector2Int Vector2Int::operator+(const Vector2Int& other) const
+	{
+		return Vector2Int{ y + other.y, x + other.x };
+	}
+
+	Vector2Int Vector2Int::operator-(const Vector2Int& other) const
+	{
+		return Vector2Int{ y - other.y, x - other.x };
+	}
+
+	void PushLinkToGraph(
+		const int                              a,
+		const int                              b,
+		unordered_map<int, unordered_set<int>>& graph)
+	{
+		if (!graph.contains(a))
+			graph[a] = unordered_set<int>();
+
+		if (!graph.contains(b))
+			graph[b] = unordered_set<int>();
+
+		graph[a].insert(b);
+		graph[b].insert(a);
+	}
+
+	int PickNextSideNeighbor(int currentNode, const unordered_map<int, unordered_set<int>>& rawGraph, const unordered_set<int>& usedNodes)
+	{
+		int chosenNeighbor = -1;
+		for (auto neighbor : rawGraph.at(currentNode))
 		{
-			chosenNeighbor = neighbor;
-			break;
-		}
-	}
+			if (usedNodes.contains(neighbor))
+				continue;
 
-	return chosenNeighbor;
-}
-
-void BuildMatrix(
-	const unordered_map<int, unordered_set<int>>& rawGraph,
-	      vector<vector<int>>&                    matrix)
-{
-	int cornerNode = -1;
-	for (auto& [node, neighbors] : rawGraph)
-	{
-		if (neighbors.size() == 2)
-		{
-			cornerNode = node;
-			break;
-		}
-	}
-
-	vector<int> firstLine;
-	unordered_set<int> usedNodes;
-
-	firstLine.push_back(cornerNode);
-	usedNodes.insert(cornerNode);
-
-	int currentNode = cornerNode;
-	bool foundOtherCorner = false;
-	while (!foundOtherCorner)
-	{
-		int chosenNeighbor = PickNextSideNeighbor(currentNode, rawGraph, usedNodes);
-
-		firstLine.push_back(chosenNeighbor);
-		usedNodes.insert(chosenNeighbor);
-
-		if (rawGraph.at(chosenNeighbor).size() == 2)
-			foundOtherCorner = true;
-
-		currentNode = chosenNeighbor;
-	}
-	matrix.push_back(firstLine);
-
-	currentNode = cornerNode;
-	foundOtherCorner = false;
-	while (!foundOtherCorner)
-	{
-		int chosenNeighbor = PickNextSideNeighbor(currentNode, rawGraph, usedNodes);
-
-		vector newLine(firstLine.size(), -1);
-		newLine[0] = chosenNeighbor;
-		matrix.push_back(newLine);
-		usedNodes.insert(chosenNeighbor);
-
-		if (rawGraph.at(chosenNeighbor).size() == 2)
-			foundOtherCorner = true;
-
-		currentNode = chosenNeighbor;
-	}
-
-	for (int i = 1; i < matrix.size(); i++)
-	{
-		for (int j = 1; j < matrix[i].size(); j++)
-		{
-			const auto& prevRowNeighbors = rawGraph.at(matrix[i - 1][j]);
-			const auto& prevColNeighbors = rawGraph.at(matrix[i][j - 1]);
-
-			for (auto& prevRowNeighbor : prevRowNeighbors)
+			if (rawGraph.at(neighbor).size() <= 3)
 			{
-				if (usedNodes.contains(prevRowNeighbor))
-					continue;
+				chosenNeighbor = neighbor;
+				break;
+			}
+		}
 
-				if (prevColNeighbors.contains(prevRowNeighbor))
+		return chosenNeighbor;
+	}
+
+	void BuildMatrix(
+		const unordered_map<int, unordered_set<int>>& rawGraph,
+		      vector<vector<int>>&                    matrix)
+	{
+		int cornerNode = -1;
+		for (auto& [node, neighbors] : rawGraph)
+		{
+			if (neighbors.size() == 2)
+			{
+				cornerNode = node;
+				break;
+			}
+		}
+
+		vector<int> firstLine;
+		unordered_set<int> usedNodes;
+
+		firstLine.push_back(cornerNode);
+		usedNodes.insert(cornerNode);
+
+		int currentNode = cornerNode;
+		bool foundOtherCorner = false;
+		while (!foundOtherCorner)
+		{
+			int chosenNeighbor = PickNextSideNeighbor(currentNode, rawGraph, usedNodes);
+
+			firstLine.push_back(chosenNeighbor);
+			usedNodes.insert(chosenNeighbor);
+
+			if (rawGraph.at(chosenNeighbor).size() == 2)
+				foundOtherCorner = true;
+
+			currentNode = chosenNeighbor;
+		}
+		matrix.push_back(firstLine);
+
+		currentNode = cornerNode;
+		foundOtherCorner = false;
+		while (!foundOtherCorner)
+		{
+			int chosenNeighbor = PickNextSideNeighbor(currentNode, rawGraph, usedNodes);
+
+			vector newLine(firstLine.size(), -1);
+			newLine[0] = chosenNeighbor;
+			matrix.push_back(newLine);
+			usedNodes.insert(chosenNeighbor);
+
+			if (rawGraph.at(chosenNeighbor).size() == 2)
+				foundOtherCorner = true;
+
+			currentNode = chosenNeighbor;
+		}
+
+		for (int i = 1; cmp_less(i, matrix.size()); i++)
+		{
+			for (int j = 1; cmp_less(j, matrix[i].size()); j++)
+			{
+				const auto& prevRowNeighbors = rawGraph.at(matrix[i - 1][j]);
+				const auto& prevColNeighbors = rawGraph.at(matrix[i][j - 1]);
+
+				for (auto& prevRowNeighbor : prevRowNeighbors)
 				{
-					matrix[i][j] = prevRowNeighbor;
-					usedNodes.insert(prevRowNeighbor);
-					break;
+					if (usedNodes.contains(prevRowNeighbor))
+						continue;
+
+					if (prevColNeighbors.contains(prevRowNeighbor))
+					{
+						matrix[i][j] = prevRowNeighbor;
+						usedNodes.insert(prevRowNeighbor);
+						break;
+					}
 				}
 			}
 		}
 	}
-}
 
-pair<int, int> TransformCoordinates(const vector<vector<int>>& matrix, const pair<int, int>& coords, bool flipRow, bool flipColumn, bool swapRowColumn)
-{
-	pair<int, int> res = coords;
-	if (flipRow)
-		res.first = matrix.size() - 1 - res.first;
-	if (flipColumn)
-		res.second = matrix[0].size() - 1 - res.second;
-
-	if (swapRowColumn)
-		res = make_pair(res.second, res.first);
-
-	return res;
-}
-
-pair<int, int> FindInMatrix(const vector<vector<int>>& matrix, int targetId)
-{
-	pair<int, int> targetCoordsId1 = make_pair(47, 30);
-	pair<int, int> targetCoordsId2 = make_pair(29, 59);
-	pair<int, int> targetCoordsId3 = make_pair(56, 35);
-
-	pair<int, int> targetDelta21 = make_pair(targetCoordsId2.first - targetCoordsId1.first, targetCoordsId2.second - targetCoordsId1.second);
-	pair<int, int> targetDelta31 = make_pair(targetCoordsId3.first - targetCoordsId1.first, targetCoordsId3.second - targetCoordsId1.second);
-
-	pair<int, int> foundCoordsId1;
-	pair<int, int> foundCoordsId2;
-	pair<int, int> foundCoordsId3;
-	pair<int, int> foundCoordsTarget;
-
-	for (int i = 0; i < matrix.size(); i++)
+	Vector2Int FindInMatrix(
+		const vector<vector<int>>& matrix, 
+		const int                  targetId)
 	{
-		for (int j = 0; j < matrix[i].size(); j++)
+		auto targetCoordsId1 = Vector2Int(47, 30);
+		auto targetCoordsId2 = Vector2Int(29, 59);
+		auto targetCoordsId3 = Vector2Int(56, 35);
+
+		auto targetDelta21 = targetCoordsId2 - targetCoordsId1;
+		auto targetDelta31 = targetCoordsId3 - targetCoordsId1;
+
+		Vector2Int foundCoordsId1;
+		Vector2Int foundCoordsId2;
+		Vector2Int foundCoordsId3;
+		Vector2Int foundCoordsTarget;
+
+		for (int i = 0; cmp_less(i, matrix.size()); i++)
 		{
-			int currentId = matrix[i][j];
-			if (currentId == 1)
-				foundCoordsId1 = make_pair(i, j);
-			if (currentId == 2)
-				foundCoordsId2 = make_pair(i, j);
-			if (currentId == 3)
-				foundCoordsId3 = make_pair(i, j);
-			if (currentId == targetId)
-				foundCoordsTarget = make_pair(i, j);
+			for (int j = 0; cmp_less(j, matrix[i].size()); j++)
+			{
+				const auto coordsVector = Vector2Int(i, j);
+
+				auto currentId = matrix[i][j];
+				if (currentId == 1)
+					foundCoordsId1 = coordsVector;
+				if (currentId == 2)
+					foundCoordsId2 = coordsVector;
+				if (currentId == 3)
+					foundCoordsId3 = coordsVector;
+				if (currentId == targetId)
+					foundCoordsTarget = coordsVector;
+			}
 		}
-	}
 
-	pair<int, int> foundDelta21     = make_pair(foundCoordsId2.first    - foundCoordsId1.first, foundCoordsId2.second - foundCoordsId1.second);
-	pair<int, int> foundDelta31     = make_pair(foundCoordsId3.first    - foundCoordsId1.first, foundCoordsId3.second - foundCoordsId1.second);
-	pair<int, int> foundDeltaTarget = make_pair(foundCoordsTarget.first - foundCoordsId1.first, foundCoordsTarget.second - foundCoordsId1.second);
+		auto foundDelta21 = foundCoordsId2 - foundCoordsId1;
+		auto foundDelta31 = foundCoordsId3 - foundCoordsId1;
+		auto foundDeltaTarget = foundCoordsTarget - foundCoordsId1;
 
-	if (abs(foundDelta21.first) != abs(targetDelta21.first))
-	{
-		foundDelta21     = make_pair(foundDelta21.second, foundDelta21.first);
-		foundDelta31     = make_pair(foundDelta31.second, foundDelta31.first);
-		foundDeltaTarget = make_pair(foundDeltaTarget.second, foundDeltaTarget.first);
-	}
-	if (foundDelta21.first != targetDelta21.first)
-	{
-		foundDelta21.first     = -foundDelta21.first;
-		foundDelta31.first     = -foundDelta31.first;
-		foundDeltaTarget.first = -foundDeltaTarget.first;
-	}
-	if (foundDelta21.second != targetDelta21.second)
-	{
-		foundDelta21.second      = -foundDelta21.second;
-		foundDelta31.second      = -foundDelta31.second;
-		foundDeltaTarget.second = -foundDeltaTarget.second;
-	}
+		if (abs(foundDelta21.y) != abs(targetDelta21.y) || abs(foundDelta31.y) != abs(targetDelta31.y))
+		{
+			foundDelta21 = Vector2Int(foundDelta21.x, foundDelta21.y);
+			foundDelta31 = Vector2Int(foundDelta31.x, foundDelta31.y);
+			foundDeltaTarget = Vector2Int(foundDeltaTarget.x, foundDeltaTarget.y);
+		}
 
-	return make_pair(targetCoordsId1.first + foundDeltaTarget.first, targetCoordsId1.second + foundDeltaTarget.second);
+		if (foundDelta21.y != targetDelta21.y || foundDelta31.y != targetDelta31.y)
+		{
+			foundDelta21.y = -foundDelta21.y;
+			foundDelta31.y = -foundDelta31.y;
+			foundDeltaTarget.y = -foundDeltaTarget.y;
+		}
+		if (foundDelta21.x != targetDelta21.x || foundDelta31.x != targetDelta31.x)
+		{
+			foundDelta21.x = -foundDelta21.x;
+			foundDelta31.x = -foundDelta31.x;
+			foundDeltaTarget.x = -foundDeltaTarget.x;
+		}
+
+		return targetCoordsId1 + foundDeltaTarget;
+	}
 }
 
 int main()
@@ -217,8 +241,8 @@ int main()
 	int answer1 = matrix[matrix.size() / 2][matrix[0].size() / 2];
 	cout << answer1 << '\n';
 
-	pair<int, int> coords = FindInMatrix(matrix, 2026);
-	cout << coords.first << "," << coords.second << '\n';
+	auto coords = FindInMatrix(matrix, ID_TO_FIND);
+	cout << coords.y << "," << coords.x << '\n';
 
 	return 0;
 }
